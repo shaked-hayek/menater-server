@@ -20,12 +20,16 @@ class hit_polygon(object):
 
     ### ----------------------- Supporting Methods -------------- ###
 
+    def apply_coverage_factor(self, coverage_factor):
+        self.number_of_casualties = int(self.casualties_upon_disaster * coverage_factor)
+
     def update_the_number_of_casualties(self, number_of_casualties_assigned_to_natar):
 
         self.number_of_casualties = self.number_of_casualties - number_of_casualties_assigned_to_natar
 
-        if self.number_of_casualties == 0:
+        if self.number_of_casualties <= 0:
 
+            self.number_of_casualties = 0
             self.fully_allocated = True
 
             if self.print_debug:
