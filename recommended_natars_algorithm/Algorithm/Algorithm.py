@@ -7,21 +7,22 @@ from .GeneralMethods import *
 
 ###-------------------------------------------- Data Preparation ----------------------------------------------------###
 
-def create_disaster_sites_and_natars_objects_lists(disaster_site_data, natars_data):
+def create_disaster_sites_and_natars_objects_lists(disaster_site_data, natars_data, coverage_factor=1.0):
 
-    disaster_site_object_list = create_disaster_sites_object_list(disaster_site_data=disaster_site_data)
+    disaster_site_object_list = create_disaster_sites_object_list(disaster_site_data=disaster_site_data, coverage_factor=coverage_factor)
 
     natars_object_list, main_natar_object_list, sub_natar_object_list = create_natars_object_list(natars_data=natars_data)
 
     return disaster_site_object_list, natars_object_list, main_natar_object_list, sub_natar_object_list
 
-def create_disaster_sites_object_list(disaster_site_data):
+def create_disaster_sites_object_list(disaster_site_data, coverage_factor=1.0):
 
     disaster_sites_object_list = []
 
     for data_row in disaster_site_data:
 
         new_disaster_site = hit_polygon(polygon_data=data_row)
+        new_disaster_site.apply_coverage_factor(coverage_factor)
 
         disaster_sites_object_list.append(new_disaster_site)
 
@@ -291,38 +292,24 @@ def find_natar_as_object(natar_id, natars_object_list):
     print(f"Bug - Did not found {natar_id} in the natars_object_list.")
 
 
-def check_for_required_coverage(disaster_site, natar, natar_coverage):
+def check_natar_has_capacity(natar):
 
-    is_there_coverage = False
-
-    disaster_site_casualties = disaster_site.get_casualties_upon_disaster()
-
-    natar_capacity_left = natar.get_current_capacity_left()
-
-    natar_capability_coverage = natar_capacity_left * natar_coverage
-
-    if natar_capability_coverage >= disaster_site_casualties:
-
-        is_there_coverage = True
-
-        return is_there_coverage
-
-    else:
-
-        return is_there_coverage
+    return natar.get_current_capacity_left() > 0
 
 
-def operate_case_one_and_two(disaster_site, natar_object, natar_coverage):
+def operate_case_one_and_two(disaster_site, natar_object):
 
     found_allocation = False
 
-    is_there_coverage = check_for_required_coverage(disaster_site=disaster_site, natar=natar_object,  natar_coverage=natar_coverage)
+    is_there_coverage = check_natar_has_capacity(natar=natar_object)
 
     if is_there_coverage:
 
         disaster_site_id = disaster_site.get_id()
 
-        disaster_site_number_of_casualties = disaster_site.get_casualties_upon_disaster()
+        remaining_casualties = disaster_site.get_number_of_casualties()
+        natar_capacity_left = natar_object.get_current_capacity_left()
+        disaster_site_number_of_casualties = min(remaining_casualties, natar_capacity_left)
 
         natar_object.change_natar_to_recommended()  # Update the natar object that is recommended.
 
@@ -330,7 +317,7 @@ def operate_case_one_and_two(disaster_site, natar_object, natar_coverage):
 
         disaster_site.update_the_number_of_casualties( number_of_casualties_assigned_to_natar=disaster_site_number_of_casualties)  # Update the number of casualties and the disaster site.
 
-        found_allocation = True
+        found_allocation = disaster_site.get_fully_allocated()
 
         return found_allocation
 
@@ -339,17 +326,19 @@ def operate_case_one_and_two(disaster_site, natar_object, natar_coverage):
         return found_allocation
 
 
-def operate_case_three(disaster_site, natar_object, natar_coverage, natars_object_list):
+def operate_case_three(disaster_site, natar_object, natars_object_list):
 
     found_allocation = False
 
-    is_there_coverage = check_for_required_coverage(disaster_site=disaster_site, natar=natar_object, natar_coverage=natar_coverage)
+    is_there_coverage = check_natar_has_capacity(natar=natar_object)
 
     if is_there_coverage:
 
         disaster_site_id = disaster_site.get_id()
 
-        disaster_site_number_of_casualties = disaster_site.get_casualties_upon_disaster()
+        remaining_casualties = disaster_site.get_number_of_casualties()
+        natar_capacity_left = natar_object.get_current_capacity_left()
+        disaster_site_number_of_casualties = min(remaining_casualties, natar_capacity_left)
 
         natar_object.change_natar_to_recommended()  # Update the sub natar object that is recommended.
 
@@ -365,7 +354,7 @@ def operate_case_three(disaster_site, natar_object, natar_coverage, natars_objec
 
         main_natar_object.update_only_received_casualties(number_of_casualties_to_add=disaster_site_number_of_casualties)  # Update the number of casualties at the main natar.
 
-        found_allocation = True
+        found_allocation = disaster_site.get_fully_allocated()
 
         return found_allocation
 
@@ -374,17 +363,19 @@ def operate_case_three(disaster_site, natar_object, natar_coverage, natars_objec
         return found_allocation
 
 
-def operate_case_four(disaster_site, natar_object, natar_coverage, natars_object_list):
+def operate_case_four(disaster_site, natar_object, natars_object_list):
 
     found_allocation = False
 
-    is_there_coverage = check_for_required_coverage(disaster_site=disaster_site, natar=natar_object, natar_coverage=natar_coverage)
+    is_there_coverage = check_natar_has_capacity(natar=natar_object)
 
     if is_there_coverage:
 
         disaster_site_id = disaster_site.get_id()
 
-        disaster_site_number_of_casualties = disaster_site.get_casualties_upon_disaster()
+        remaining_casualties = disaster_site.get_number_of_casualties()
+        natar_capacity_left = natar_object.get_current_capacity_left()
+        disaster_site_number_of_casualties = min(remaining_casualties, natar_capacity_left)
 
         natar_object.change_natar_to_recommended()  # Update the sub natar object that is recommended.
 
@@ -400,7 +391,7 @@ def operate_case_four(disaster_site, natar_object, natar_coverage, natars_object
 
         main_natar_object.update_only_received_casualties(number_of_casualties_to_add=disaster_site_number_of_casualties)  # Update the number of casualties at the main natar.
 
-        found_allocation = True
+        found_allocation = disaster_site.get_fully_allocated()
 
         return found_allocation
 
@@ -487,7 +478,7 @@ def run_full_milp_and_second_phase(disaster_site_data, natars_data):
 
 ###-------------------------------------------- Object Creation -----------------------------------------------------###
 
-    polygons_object_list, natars_object_list, main_natar_object_list, sub_natar_object_list = create_disaster_sites_and_natars_objects_lists(disaster_site_data=disaster_site_data, natars_data=natars_data) # Second Phase - This phase including the generation of polygons and natars as objects.
+    polygons_object_list, natars_object_list, main_natar_object_list, sub_natar_object_list = create_disaster_sites_and_natars_objects_lists(disaster_site_data=disaster_site_data, natars_data=natars_data, coverage_factor=natar_coverage)
 
 ###-------------------------------------------- Variable Creation ---------------------------------------------------###
 
@@ -626,7 +617,7 @@ def run_full_milp_and_second_phase(disaster_site_data, natars_data):
 
             if is_natar_main_natar is True and is_recommended is True:
 
-                found_allocation = operate_case_one_and_two(disaster_site=disaster_site, natar_object=natar_object, natar_coverage=natar_coverage)
+                found_allocation = operate_case_one_and_two(disaster_site=disaster_site, natar_object=natar_object)
 
                 if found_allocation:
 
@@ -636,7 +627,7 @@ def run_full_milp_and_second_phase(disaster_site_data, natars_data):
 
             elif is_natar_main_natar is True and is_recommended is False:
 
-                found_allocation = operate_case_one_and_two(disaster_site=disaster_site, natar_object=natar_object, natar_coverage=natar_coverage)
+                found_allocation = operate_case_one_and_two(disaster_site=disaster_site, natar_object=natar_object)
 
                 if found_allocation:
 
@@ -646,7 +637,7 @@ def run_full_milp_and_second_phase(disaster_site_data, natars_data):
 
             elif is_natar_main_natar is False and is_main_natar_recommended is True:
 
-                found_allocation = operate_case_three(disaster_site=disaster_site, natar_object=natar_object, natar_coverage=natar_coverage, natars_object_list=natars_object_list)
+                found_allocation = operate_case_three(disaster_site=disaster_site, natar_object=natar_object, natars_object_list=natars_object_list)
 
                 if found_allocation:
 
@@ -656,7 +647,7 @@ def run_full_milp_and_second_phase(disaster_site_data, natars_data):
 
             elif is_natar_main_natar is False and is_main_natar_recommended is False:
 
-                found_allocation = operate_case_four(disaster_site=disaster_site, natar_object=natar_object, natar_coverage=natar_coverage, natars_object_list=natars_object_list)
+                found_allocation = operate_case_four(disaster_site=disaster_site, natar_object=natar_object, natars_object_list=natars_object_list)
 
                 if found_allocation:
 
@@ -686,7 +677,7 @@ def run_only_second_phase(disaster_site_data, natars_data):
 
     ###-------------------------------------------- Object Creation -----------------------------------------------------###
 
-    polygons_object_list, natars_object_list, main_natar_object_list, sub_natar_object_list = create_disaster_sites_and_natars_objects_lists(disaster_site_data=disaster_site_data, natars_data=natars_data)  # Second Phase - This phase including the generation of polygons and natars as objects.
+    polygons_object_list, natars_object_list, main_natar_object_list, sub_natar_object_list = create_disaster_sites_and_natars_objects_lists(disaster_site_data=disaster_site_data, natars_data=natars_data, coverage_factor=natar_coverage)
 
     for disaster_site in polygons_object_list:
 
@@ -714,7 +705,7 @@ def run_only_second_phase(disaster_site_data, natars_data):
 
             if is_natar_main_natar is True and is_open is True:     # Case 1 - Main natar which in opened.
 
-                found_allocation = operate_case_one_and_two(disaster_site=disaster_site, natar_object=natar_object, natar_coverage=natar_coverage)
+                found_allocation = operate_case_one_and_two(disaster_site=disaster_site, natar_object=natar_object)
 
                 if found_allocation:
 
@@ -724,7 +715,7 @@ def run_only_second_phase(disaster_site_data, natars_data):
 
             elif is_natar_main_natar is True and is_open is False:
 
-                found_allocation = operate_case_one_and_two(disaster_site=disaster_site, natar_object=natar_object, natar_coverage=natar_coverage)
+                found_allocation = operate_case_one_and_two(disaster_site=disaster_site, natar_object=natar_object)
 
                 if found_allocation:
 
@@ -734,7 +725,7 @@ def run_only_second_phase(disaster_site_data, natars_data):
 
             elif is_natar_main_natar is False and is_main_natar_open is True:
 
-                found_allocation = operate_case_three(disaster_site=disaster_site, natar_object=natar_object, natar_coverage=natar_coverage, natars_object_list=natars_object_list)
+                found_allocation = operate_case_three(disaster_site=disaster_site, natar_object=natar_object, natars_object_list=natars_object_list)
 
                 if found_allocation:
 
@@ -744,7 +735,7 @@ def run_only_second_phase(disaster_site_data, natars_data):
 
             elif is_natar_main_natar is False and is_main_natar_open is False:
 
-                found_allocation = operate_case_four(disaster_site=disaster_site, natar_object=natar_object, natar_coverage=natar_coverage, natars_object_list=natars_object_list)
+                found_allocation = operate_case_four(disaster_site=disaster_site, natar_object=natar_object, natars_object_list=natars_object_list)
 
                 if found_allocation:
 
@@ -781,4 +772,3 @@ def run_algorithm(disaster_site_data, natars_data):
         recommended_natars_dict, unallocated_disaster_sites_list = run_full_milp_and_second_phase(disaster_site_data=disaster_site_data, natars_data=natars_data)
 
     return recommended_natars_dict, unallocated_disaster_sites_list
-
